@@ -1,0 +1,103 @@
+{
+  "name": "WhatsApp Order Notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order-created",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-order-created",
+      "name": "Webhook - Order Created",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Obtener datos del pedido\nconst order = $input.item.json;\n\n// Generar mensaje de WhatsApp personalizado\nlet message = `¡Hola ${order.customerName}! Gracias por tu pedido en *${order.store.name}*\\n\\n`;\nmessage += `📦 *Pedido #${order.orderNumber}*\\n`;\nmessage += `━━━━━━━━━━━━━━━━━━━━\\n\\n`;\n\n// Productos\nmessage += `*Productos:*\\n`;\norder.items.forEach(item => {\n  message += `• ${item.quantity} ${item.name}\\n`;\n  message += `  💰 $${item.subtotal.toFixed(2)}\\n`;\n});\n\nmessage += `\\n━━━━━━━━━━━━━━━━━━━━\\n`;\nmessage += `💰 *Total: $${order.total.toFixed(2)}*\\n`;\nmessage += `━━━━━━━━━━━━━━━━━━━━\\n\\n`;\n\n// Datos del cliente\nmessage += `👤 *Tus Datos:*\\n`;\nmessage += `📱 ${order.customerPhone}\\n`;\n\nif (order.deliveryMethod === 'DELIVERY' && order.customerAddress) {\n  message += `📍 ${order.customerAddress}\\n`;\n  message += `🚚 Envío a domicilio\\n`;\n} else {\n  message += `🏪 Retiro en tienda\\n`;\n}\n\nif (order.notes) {\n  message += `\\n📝 Notas: ${order.notes}\\n`;\n}\n\n// Link de seguimiento\nmessage += `\\n🔗 *Seguí tu pedido:*\\n${order.trackingUrl}\\n`;\n\n// Información de contacto de la tienda\nmessage += `\\n━━━━━━━━━━━━━━━━━━━━\\n`;\nmessage += `📞 *Contacto de la tienda:*\\n`;\nmessage += `WhatsApp: ${order.store.whatsappSales}\\n`;\nmessage += `━━━━━━━━━━━━━━━━━━━━\\n`;\n\n// Formatear número de teléfono para WhatsApp\nlet phoneNumber = order.customerPhone.replace(/[^0-9]/g, '');\n\n// Si no empieza con código de país, agregar Argentina por defecto\nif (!phoneNumber.startsWith('54')) {\n  phoneNumber = '549' + phoneNumber;\n}\n\n// Retornar datos estructurados\nreturn {\n  message: message,\n  to: 'whatsapp:+' + phoneNumber,\n  orderId: order.orderId,\n  storeName: order.store.name\n};"
+      },
+      "id": "code-prepare-message",
+      "name": "Prepare WhatsApp Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "from": "={{ $env.TWILIO_WHATSAPP_FROM }}",
+        "to": "={{ $json.to }}",
+        "message": "={{ $json.message }}"
+      },
+      "id": "twilio-send-message",
+      "name": "Send WhatsApp via Twilio",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [690, 300],
+      "credentials": {
+        "twilioApi": {
+          "id": "1",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"orderId\": $json.orderId, \"messageSent\": true } }}"
+      },
+      "id": "webhook-response",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [910, 300]
+    }
+  ],
+  "connections": {
+    "Webhook - Order Created": {
+      "main": [
+        [
+          {
+            "node": "Prepare WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp via Twilio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp via Twilio": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-12-30T18:44:00.000Z",
+  "versionId": "1"
+}

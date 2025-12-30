@@ -1,0 +1,3 @@
+# n8n data folder - Contains workflows, credentials, and settings
+# Do NOT commit this to git as it contains sensitive information
+n8n_data/

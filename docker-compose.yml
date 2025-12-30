@@ -1,0 +1,19 @@
+version: "3"
+
+services:
+  n8n:
+    image: n8nio/n8n
+    container_name: n8n_dev
+    restart: unless-stopped
+    ports:
+      - "5680:5680"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5680
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5680/
+      - EXECUTIONS_MODE=regular
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=all
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=all
+    volumes:
+      - ./n8n_data:/home/node/.n8n
